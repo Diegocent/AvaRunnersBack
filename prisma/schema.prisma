@@ -1,0 +1,184 @@
+// AvaRunners - Esquema Prisma (PostgreSQL)
+// Tablas en español, alineado con database/init-simple.sql
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TipoEquipo {
+  ROJO
+  BLANCO
+  AZUL
+}
+
+enum EstadoTerritorio {
+  LIBRE
+  CONTROLADO
+  BLOQUEADO
+}
+
+enum EstadoDesafioVs {
+  PENDIENTE
+  EN_PROGRESO
+  COMPLETADO
+  CANCELADO
+}
+
+model Equipo {
+  id                     String    @id @default(uuid()) @db.Uuid
+  nombre                 String    @map("nombre")
+  descripcion            String?   @map("descripcion")
+  tipo                   TipoEquipo @unique
+  color                  String
+  kmTotales              Decimal   @default(0) @map("km_totales") @db.Decimal(12, 2)
+  territoriosControlados Int       @default(0) @map("territorios_controlados")
+  cantidadMiembros       Int       @default(0) @map("cantidad_miembros")
+  fechaCreacion          DateTime  @default(now()) @map("fecha_creacion")
+  fechaActualizacion     DateTime  @updatedAt @map("fecha_actualizacion")
+
+  usuarios                Usuario[]
+  territoriosQueControla  Territorio[] @relation("ControladoPor")
+  historialEquipoAnterior HistorialTerritorio[] @relation("EquipoAnterior")
+  historialEquipoNuevo    HistorialTerritorio[] @relation("EquipoNuevo")
+
+  @@map("equipos")
+}
+
+model Usuario {
+  id                 String    @id @default(uuid()) @db.Uuid
+  nombreUsuario      String    @unique @map("nombre_usuario")
+  email              String    @unique
+  contrasenaHash     String    @map("contrasena_hash")
+  urlAvatar          String?   @map("url_avatar")
+  equipoId           String?   @map("equipo_id") @db.Uuid
+  tipoEquipo         TipoEquipo? @map("tipo_equipo")
+  kmTotales          Decimal   @default(0) @map("km_totales") @db.Decimal(12, 2)
+  activo             Boolean   @default(true)
+  ultimoInicioSesion DateTime? @map("ultimo_inicio_sesion")
+  fechaCreacion      DateTime  @default(now()) @map("fecha_creacion")
+  fechaActualizacion DateTime  @updatedAt @map("fecha_actualizacion")
+
+  equipo              Equipo?   @relation(fields: [equipoId], references: [id])
+  actividades         Actividad[]
+  territoriosConquistados Territorio[] @relation("UltimoConquistador")
+  desafiosRetador     DesafioVs[] @relation("Retador")
+  desafiosOponente    DesafioVs[] @relation("Oponente")
+  desafiosGanados     DesafioVs[] @relation("Ganador")
+  historialConquistas HistorialTerritorio[]
+
+  @@index([email])
+  @@index([nombreUsuario])
+  @@index([equipoId])
+  @@index([kmTotales(sort: Desc)])
+  @@map("usuarios")
+}
+
+model Territorio {
+  id                   String           @id // IDs custom tipo py-asu-001
+  nombre               String
+  descripcion          String?
+  geometria            Json
+  puntoCentral         Json?            @map("punto_central")
+  minLat               Decimal?        @map("min_lat") @db.Decimal(10, 7)
+  maxLat               Decimal?        @map("max_lat") @db.Decimal(10, 7)
+  minLng               Decimal?        @map("min_lng") @db.Decimal(10, 7)
+  maxLng               Decimal?        @map("max_lng") @db.Decimal(10, 7)
+  estado               EstadoTerritorio @default(LIBRE)
+  controladoPorId      String?          @map("controlado_por") @db.Uuid
+  ultimaConquistaEn    DateTime?        @map("ultima_conquista_en")
+  ultimoConquistadorId String?          @map("ultimo_conquistador_id") @db.Uuid
+  dificultad           Int              @default(1)
+  puntos               Int              @default(10)
+  ciudad               String?
+  departamento         String?
+  fechaCreacion        DateTime         @default(now()) @map("fecha_creacion")
+  fechaActualizacion   DateTime         @updatedAt @map("fecha_actualizacion")
+
+  controladoPor        Equipo?    @relation("ControladoPor", fields: [controladoPorId], references: [id])
+  ultimoConquistador   Usuario?   @relation("UltimoConquistador", fields: [ultimoConquistadorId], references: [id])
+  actividades         Actividad[]
+  desafios            DesafioVs[]
+  historial            HistorialTerritorio[]
+
+  @@index([estado])
+  @@index([controladoPorId])
+  @@map("territorios")
+}
+
+model Actividad {
+  id                String   @id @default(uuid()) @db.Uuid
+  usuarioId         String   @map("usuario_id") @db.Uuid
+  territorioId      String?  @map("territorio_id")
+  distanciaKm       Decimal  @map("distancia_km") @db.Decimal(8, 2)
+  duracionSegundos  Int?     @map("duracion_segundos")
+  ritmoPromedio     Decimal? @map("ritmo_promedio") @db.Decimal(5, 2)
+  intentoConquista  Boolean  @default(false) @map("intento_conquista")
+  conquistaExitosa  Boolean  @default(false) @map("conquista_exitosa")
+  ruta              Json?
+  fuente            String?
+  idExterno         String?  @map("id_externo")
+  fechaCreacion     DateTime @default(now()) @map("fecha_creacion")
+
+  usuario    Usuario     @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  territorio Territorio? @relation(fields: [territorioId], references: [id])
+  historial   HistorialTerritorio[]
+
+  @@index([usuarioId])
+  @@index([territorioId])
+  @@index([fechaCreacion(sort: Desc)])
+  @@map("actividades")
+}
+
+model DesafioVs {
+  id                 String          @id @default(uuid()) @db.Uuid
+  retadorId          String          @map("retador_id") @db.Uuid
+  oponenteId         String          @map("oponente_id") @db.Uuid
+  territorioId       String          @map("territorio_id")
+  distanciaRequerida Decimal         @map("distancia_requerida") @db.Decimal(8, 2)
+  distanciaRetador  Decimal?         @map("distancia_retador") @db.Decimal(8, 2)
+  distanciaOponente Decimal?        @map("distancia_oponente") @db.Decimal(8, 2)
+  ganadorId          String?         @map("ganador_id") @db.Uuid
+  estado             EstadoDesafioVs @default(PENDIENTE)
+  expiraEn           DateTime?      @map("expira_en")
+  fechaCompletado    DateTime?       @map("fecha_completado")
+  fechaCreacion      DateTime        @default(now()) @map("fecha_creacion")
+  fechaActualizacion DateTime        @updatedAt @map("fecha_actualizacion")
+
+  retador    Usuario    @relation("Retador", fields: [retadorId], references: [id])
+  oponente   Usuario    @relation("Oponente", fields: [oponenteId], references: [id])
+  ganador    Usuario?   @relation("Ganador", fields: [ganadorId], references: [id])
+  territorio Territorio @relation(fields: [territorioId], references: [id])
+  historial   HistorialTerritorio[]
+
+  @@index([retadorId])
+  @@index([oponenteId])
+  @@index([estado])
+  @@map("desafios_vs")
+}
+
+model HistorialTerritorio {
+  id               String   @id @default(uuid()) @db.Uuid
+  territorioId     String   @map("territorio_id")
+  equipoAnteriorId String?  @map("equipo_anterior_id") @db.Uuid
+  equipoNuevoId    String   @map("equipo_nuevo_id") @db.Uuid
+  conquistadoPorId String   @map("conquistado_por") @db.Uuid
+  actividadId      String?  @map("actividad_id") @db.Uuid
+  desafioId        String?  @map("desafio_id") @db.Uuid
+  distanciaKm      Decimal  @map("distancia_km") @db.Decimal(8, 2)
+  fechaCreacion    DateTime @default(now()) @map("fecha_creacion")
+
+  territorio     Territorio @relation(fields: [territorioId], references: [id])
+  equipoAnterior Equipo?    @relation("EquipoAnterior", fields: [equipoAnteriorId], references: [id])
+  equipoNuevo    Equipo     @relation("EquipoNuevo", fields: [equipoNuevoId], references: [id])
+  conquistadoPor Usuario    @relation(fields: [conquistadoPorId], references: [id])
+  actividad      Actividad? @relation(fields: [actividadId], references: [id])
+  desafio        DesafioVs? @relation(fields: [desafioId], references: [id])
+
+  @@index([territorioId])
+  @@map("historial_territorios")
+}

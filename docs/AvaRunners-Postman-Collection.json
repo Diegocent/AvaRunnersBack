@@ -1,0 +1,431 @@
+{
+  "info": {
+    "name": "AvaRunners API",
+    "description": "Colección para probar los endpoints de AvaRunners: registro (3 pasos o legacy), login con refresh token, perfil, equipos, actividades, rankings.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3056"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "equipoId",
+      "value": "11111111-1111-1111-1111-111111111111"
+    }
+  ],
+  "item": [
+    {
+      "name": "Autenticación",
+      "item": [
+        {
+          "name": "Registrar usuario (legacy – un paso)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreUsuario\": \"Tobias Jara\",\n  \"email\": \"nuevo@ejemplo.com\",\n  \"contrasena\": \"MiClaveSegura123\",\n  \"confirmarContrasena\": \"MiClaveSegura123\",\n  \"equipoId\": \"{{equipoId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/registrar",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "registrar"]
+            },
+            "description": "Registro en un solo paso. equipoId debe ser un ID de equipo existente en la BD (obtenerlo de GET /equipos o GET /equipos/para-registro)."
+          }
+        },
+        {
+          "name": "Registrar paso 1 (email, usuario, contraseña)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreUsuario\": \"UsuarioPaso1\",\n  \"email\": \"paso1@ejemplo.com\",\n  \"contrasena\": \"MiClaveSegura123\",\n  \"confirmarContrasena\": \"MiClaveSegura123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/registrar-paso1",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "registrar-paso1"]
+            },
+            "description": "Primer paso del registro. Devuelve tokenAcceso y refreshToken. Usar el token en los pasos 2 y 3."
+          }
+        },
+        {
+          "name": "Registrar paso 2 (avatar)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"urlAvatar\": \"https://res.cloudinary.com/ejemplo/image/upload/v1/avatars/mi_avatar.png\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/registrar-paso2",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "registrar-paso2"]
+            },
+            "description": "Segundo paso: asignar URL del avatar (ej. Cloudinary). Requiere token del paso 1."
+          }
+        },
+        {
+          "name": "Registrar paso 3 (equipo)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipoId\": \"{{equipoId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/registrar-paso3",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "registrar-paso3"]
+            },
+            "description": "Tercer paso: elegir equipo por ID (el mismo que devuelve GET /equipos/para-registro)."
+          }
+        },
+        {
+          "name": "Iniciar sesión",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    if (json.datos) {",
+                  "        if (json.datos.tokenAcceso) pm.collectionVariables.set('token', json.datos.tokenAcceso);",
+                  "        if (json.datos.refreshToken) pm.collectionVariables.set('refreshToken', json.datos.refreshToken);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nuevo@ejemplo.com\",\n  \"contrasena\": \"MiClaveSegura123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/iniciar-sesion",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "iniciar-sesion"]
+            },
+            "description": "Login. Devuelve tokenAcceso y refreshToken. Ambos se guardan en variables de colección si la respuesta es 200."
+          }
+        },
+        {
+          "name": "Refrescar token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    if (json.datos) {",
+                  "        if (json.datos.tokenAcceso) pm.collectionVariables.set('token', json.datos.tokenAcceso);",
+                  "        if (json.datos.refreshToken) pm.collectionVariables.set('refreshToken', json.datos.refreshToken);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/refrescar-token",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "refrescar-token"]
+            },
+            "description": "Obtiene nuevo tokenAcceso y refreshToken. El refresh anterior queda invalidado."
+          }
+        },
+        {
+          "name": "Mi perfil",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/mi-perfil",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "mi-perfil"]
+            },
+            "description": "Datos y estadísticas del usuario autenticado (Home, Ajustes)."
+          }
+        },
+        {
+          "name": "Cerrar sesión",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/cerrar-sesion",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "cerrar-sesion"]
+            },
+            "description": "Invalida el access token (header) y opcionalmente el refreshToken (body)."
+          }
+        }
+      ],
+      "description": "Registro (legacy o 3 pasos), login, refresh token, perfil y logout."
+    },
+    {
+      "name": "Equipos",
+      "item": [
+        {
+          "name": "Listar equipos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipos",
+              "host": ["{{baseUrl}}"],
+              "path": ["equipos"]
+            },
+            "description": "Todos los equipos con id, nombre, tipo, color, estadísticas. Usar el id en equipoId al registrar."
+          }
+        },
+        {
+          "name": "Equipos para registro",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipos/para-registro",
+              "host": ["{{baseUrl}}"],
+              "path": ["equipos", "para-registro"]
+            },
+            "description": "Equipos con id, nombre, descripción y porcentajeUsuarios. Para pantalla de selección en registro paso 3 o para obtener equipoId."
+          }
+        },
+        {
+          "name": "Obtener equipo por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipos/{{equipoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["equipos", "{{equipoId}}"]
+            },
+            "description": "Detalle de un equipo. equipoId es variable de colección (por defecto UUID del equipo Rojo)."
+          }
+        }
+      ],
+      "description": "Listado de equipos y equipos para registro (con porcentaje)."
+    },
+    {
+      "name": "Actividades",
+      "item": [
+        {
+          "name": "Crear actividad",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"distanciaKm\": 3.5,\n  \"territorioId\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/actividades",
+              "host": ["{{baseUrl}}"],
+              "path": ["actividades"]
+            },
+            "description": "Registra una carrera. Opcional: territorioId para intentar conquistar. Requiere tener equipo asignado."
+          }
+        },
+        {
+          "name": "Mis actividades",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/actividades/mis-actividades",
+              "host": ["{{baseUrl}}"],
+              "path": ["actividades", "mis-actividades"]
+            },
+            "description": "Lista de actividades del usuario."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rankings",
+      "item": [
+        {
+          "name": "Ranking usuarios",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/rankings/usuarios?limite=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["rankings", "usuarios"],
+              "query": [
+                {
+                  "key": "limite",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Ranking por km totales."
+          }
+        },
+        {
+          "name": "Ranking equipos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/rankings/equipos",
+              "host": ["{{baseUrl}}"],
+              "path": ["rankings", "equipos"]
+            }
+          }
+        },
+        {
+          "name": "Ranking semanal",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/rankings/semanal?limite=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["rankings", "semanal"],
+              "query": [
+                {
+                  "key": "limite",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ranking mensual",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/rankings/mensual?limite=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["rankings", "mensual"],
+              "query": [
+                {
+                  "key": "limite",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Raíz",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/",
+          "host": ["{{baseUrl}}"],
+          "path": [""]
+        },
+        "description": "Resumen de la API y enlace a documentación."
+      },
+      "response": []
+    }
+  ]
+}
